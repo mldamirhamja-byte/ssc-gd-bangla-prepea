@@ -1,0 +1,4 @@
+# Backend API URL (ঐচ্ছিক — backend ব্যবহার করলে)
+# লোকাল:   http://localhost:5000/api
+# Render:  https://your-app.onrender.com/api
+VITE_API_URL=http://localhost:5000/api

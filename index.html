@@ -1,0 +1,83 @@
+/* ============================================================
+   Backend API client (ঐচ্ছিক)
+   -----------------------------------------------------------
+   এই অ্যাপটি ডিফল্টভাবে browser localStorage-এ ডেটা রাখে, তাই
+   কোনো backend ছাড়াই Netlify-তে চলে। কিন্তু আসল multi-user সাইট
+   (সব ইউজারের জন্য একই কনটেন্ট, সার্ভারে PDF) চাইলে এই client দিয়ে
+   server/ ফোল্ডারের Express + MongoDB backend-এর সাথে যুক্ত করুন।
+
+   ব্যবহার:
+   1) .env ফাইলে দিন →  VITE_API_URL=https://your-app.onrender.com/api
+   2) App.jsx-এর store helper-এর জায়গায় এই api কলগুলো বসান, অথবা
+      নতুন ফিচারে সরাসরি এখান থেকে import করুন।
+   ============================================================ */
+
+const API = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+
+const getToken = () => localStorage.getItem("sscgd_token") || "";
+const setToken = (t) => localStorage.setItem("sscgd_token", t);
+const clearToken = () => localStorage.removeItem("sscgd_token");
+
+async function request(path, { method = "GET", body, auth = false, isForm = false } = {}) {
+  const headers = {};
+  if (!isForm) headers["Content-Type"] = "application/json";
+  if (auth) headers["Authorization"] = `Bearer ${getToken()}`;
+
+  const res = await fetch(`${API}${path}`, {
+    method,
+    headers,
+    body: isForm ? body : body ? JSON.stringify(body) : undefined,
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || `অনুরোধ ব্যর্থ (${res.status})`);
+  return data;
+}
+
+export const api = {
+  // ---------- auth ----------
+  register: (name, email, password) =>
+    request("/auth/register", { method: "POST", body: { name, email, password } }),
+  login: async (email, password) => {
+    const data = await request("/auth/login", { method: "POST", body: { email, password } });
+    if (data.token) setToken(data.token);
+    return data;
+  },
+  logout: () => clearToken(),
+  me: () => request("/auth/me", { auth: true }),
+
+  // ---------- dashboard (logged-in user) ----------
+  toggleBookmark: (chapterId) => request("/auth/bookmark", { method: "PUT", auth: true, body: { chapterId } }),
+  toggleProgress: (chapterId) => request("/auth/progress", { method: "PUT", auth: true, body: { chapterId } }),
+  saveNote: (chapterId, text) => request("/auth/note", { method: "PUT", auth: true, body: { chapterId, text } }),
+  addScore: (payload) => request("/auth/score", { method: "POST", auth: true, body: payload }),
+
+  // ---------- chapters ----------
+  getChapters: (subject) => request(`/chapters${subject ? `?subject=${subject}` : ""}`),
+  getChapter: (id) => request(`/chapters/${id}`),
+  createChapter: (payload) => request("/chapters", { method: "POST", auth: true, body: payload }),
+  updateChapter: (id, payload) => request(`/chapters/${id}`, { method: "PUT", auth: true, body: payload }),
+  deleteChapter: (id) => request(`/chapters/${id}`, { method: "DELETE", auth: true }),
+
+  // ---------- quizzes ----------
+  getQuizzes: (chapterId) => request(`/quizzes/${chapterId}`),
+  createQuiz: (payload) => request("/quizzes", { method: "POST", auth: true, body: payload }),
+  updateQuiz: (id, payload) => request(`/quizzes/${id}`, { method: "PUT", auth: true, body: payload }),
+  deleteQuiz: (id) => request(`/quizzes/${id}`, { method: "DELETE", auth: true }),
+
+  // ---------- pdfs ----------
+  getPdfs: (chapterId) => request(`/pdfs/${chapterId}`),
+  uploadPdf: (chapterId, title, file) => {
+    const fd = new FormData();
+    fd.append("pdf", file);
+    fd.append("chapterId", chapterId);
+    fd.append("title", title);
+    return request("/pdfs", { method: "POST", auth: true, isForm: true, body: fd });
+  },
+  deletePdf: (id) => request(`/pdfs/${id}`, { method: "DELETE", auth: true }),
+
+  // PDF-এর পূর্ণ URL (iframe-এ দেখাতে)
+  fileUrl: (url) => `${API.replace(/\/api$/, "")}${url}`,
+};
+
+export default api;

@@ -1,0 +1,173 @@
+# SSC GD বাংলা প্রস্তুতি — Backend (MERN)
+
+এটি **SSC GD বাংলা প্রস্তুতি** ওয়েবসাইটের প্রোডাকশন-রেডি Backend।
+Stack: **Node.js + Express + MongoDB (Mongoose)**, JWT অথেন্টিকেশন, এবং
+**সরাসরি সার্ভারে PDF আপলোড** (Multer disk storage — Google Drive বা বাহ্যিক লিংক নয়)।
+
+---
+
+## ১. কী কী আছে
+
+- 🔐 **অথেন্টিকেশন** — রেজিস্টার, লগইন, JWT টোকেন, user/admin role
+- 📚 **অধ্যায় (Chapter)** — ৪টি সাবজেক্টের সব অধ্যায়, ৮টি সেকশনের কনটেন্ট (তত্ত্ব, সূত্র, ট্রিকস, PYQ, ভিডিও)
+- ❓ **কুইজ (MCQ)** — Practice Set ও Mock Test-এর প্রশ্ন Add/Edit/Delete
+- 📄 **PDF Notes** — সরাসরি সার্ভারে আপলোড ও ডিলিট, `/uploads` থেকে সার্ভ
+- 📊 **ইউজার ড্যাশবোর্ড** — বুকমার্ক, অগ্রগতি, নোট, কুইজ স্কোর — সব ডেটাবেসে সংরক্ষিত
+- 🛡️ **অ্যাডমিন প্যানেল API** — শুধু admin কনটেন্ট/PDF/কুইজ পরিবর্তন করতে পারে
+
+---
+
+## ২. সেটআপ (লোকাল)
+
+### প্রয়োজন
+- Node.js 18+ ([nodejs.org](https://nodejs.org))
+- MongoDB — লোকাল ([mongodb.com/try/download/community](https://www.mongodb.com/try/download/community)) অথবা ফ্রি ক্লাউড [MongoDB Atlas](https://www.mongodb.com/atlas)
+
+### ধাপ
+
+```bash
+# ১) ডিপেন্ডেন্সি ইনস্টল
+npm install
+
+# ২) .env ফাইল তৈরি (নমুনা থেকে কপি)
+cp .env.example .env
+# এরপর .env খুলে MONGO_URI, JWT_SECRET, ADMIN_PASSWORD ঠিক করুন
+
+# ৩) অ্যাডমিন অ্যাকাউন্ট ও সব অধ্যায় তৈরি (একবার চালান)
+npm run seed
+
+# ৪) সার্ভার চালু
+npm run dev      # ডেভেলপমেন্ট (auto-reload)
+# অথবা
+npm start        # প্রোডাকশন
+```
+
+সার্ভার চলবে → `http://localhost:5000`
+চেক করুন → `http://localhost:5000/api/health`
+
+**ডিফল্ট অ্যাডমিন:** `admin@sscgd.com` / `admin123` (`.env`-এ পরিবর্তন করুন)
+
+---
+
+## ৩. API রুট সংক্ষেপে
+
+### অথেন্টিকেশন — `/api/auth`
+| মেথড | পথ | কাজ | অ্যাক্সেস |
+|------|-----|------|----------|
+| POST | `/register` | নতুন রেজিস্ট্রেশন | সর্বজনীন |
+| POST | `/login` | লগইন → টোকেন | সর্বজনীন |
+| GET | `/me` | নিজের প্রোফাইল | লগইন |
+| PUT | `/bookmark` | বুকমার্ক টগল | লগইন |
+| PUT | `/progress` | অধ্যায় সম্পন্ন টগল | লগইন |
+| PUT | `/note` | নোট সংরক্ষণ | লগইন |
+| POST | `/score` | কুইজ স্কোর যোগ | লগইন |
+
+### অধ্যায় — `/api/chapters`
+| মেথড | পথ | কাজ | অ্যাক্সেস |
+|------|-----|------|----------|
+| GET | `/?subject=math` | অধ্যায় তালিকা | সর্বজনীন |
+| GET | `/:id` | অধ্যায় + কুইজ + PDF | সর্বজনীন |
+| POST | `/` | নতুন অধ্যায় | admin |
+| PUT | `/:id` | কনটেন্ট সম্পাদনা | admin |
+| DELETE | `/:id` | অধ্যায় মুছুন | admin |
+
+### কুইজ — `/api/quizzes`
+| মেথড | পথ | কাজ | অ্যাক্সেস |
+|------|-----|------|----------|
+| GET | `/:chapterId` | অধ্যায়ের MCQ | সর্বজনীন |
+| POST | `/` | নতুন MCQ | admin |
+| PUT | `/:id` | MCQ সম্পাদনা | admin |
+| DELETE | `/:id` | MCQ মুছুন | admin |
+
+### PDF — `/api/pdfs`
+| মেথড | পথ | কাজ | অ্যাক্সেস |
+|------|-----|------|----------|
+| GET | `/:chapterId` | অধ্যায়ের PDF | সর্বজনীন |
+| POST | `/` | PDF আপলোড (form-data: `pdf`, `chapterId`, `title`) | admin |
+| DELETE | `/:id` | PDF মুছুন (ডিস্ক + DB) | admin |
+
+> অ্যাডমিন রুটে হেডার লাগবে: `Authorization: Bearer <token>`
+
+---
+
+## ৪. ফ্রন্টএন্ডের সাথে সংযোগ
+
+চ্যাটে দেওয়া `ssc-gd-bangla-app.jsx` ফাইলটি বর্তমানে ব্রাউজার স্টোরেজে ডেটা রাখে।
+এই Backend-এর সাথে যুক্ত করতে — ফ্রন্টএন্ডে `window.storage` কলগুলোর জায়গায়
+`fetch("http://localhost:5000/api/...")` কল বসান। একটি সহজ API হেল্পার:
+
+```js
+const API = "http://localhost:5000/api";
+const token = () => localStorage.getItem("token");
+
+export const api = {
+  login: (email, password) =>
+    fetch(`${API}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    }).then((r) => r.json()),
+
+  getChapters: (subject) =>
+    fetch(`${API}/chapters?subject=${subject}`).then((r) => r.json()),
+
+  uploadPdf: (chapterId, title, file) => {
+    const fd = new FormData();
+    fd.append("pdf", file);
+    fd.append("chapterId", chapterId);
+    fd.append("title", title);
+    return fetch(`${API}/pdfs`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token()}` },
+      body: fd,
+    }).then((r) => r.json());
+  },
+};
+```
+
+---
+
+## ৫. প্রোডাকশন ডিপ্লয়মেন্ট
+
+**ডেটাবেস:** MongoDB Atlas (ফ্রি tier) — connection string `.env`-এর `MONGO_URI`-তে দিন।
+
+**Backend হোস্টিং (যেকোনো একটি):**
+- [Render](https://render.com) — ফ্রি, সহজ (Build: `npm install`, Start: `npm start`)
+- [Railway](https://railway.app)
+- নিজের VPS (DigitalOcean/AWS) + PM2 + Nginx
+
+**গুরুত্বপূর্ণ:**
+- `.env`-এর সব মান (বিশেষত `JWT_SECRET`, `ADMIN_PASSWORD`) প্রোডাকশনে পরিবর্তন করুন।
+- আপলোড করা PDF স্থায়ী রাখতে persistent disk ব্যবহার করুন (Render-এ "Disk" যোগ করুন), নাহলে রিডিপ্লয়ে ফাইল মুছে যেতে পারে। বড় স্কেলে AWS S3/Cloudinary বিবেচনা করুন।
+- `CLIENT_URL`-এ ফ্রন্টএন্ডের আসল ডোমেইন দিন (CORS-এর জন্য)।
+
+---
+
+## ৬. ফোল্ডার স্ট্রাকচার
+
+```
+ssc-gd-backend/
+├── server.js              # মূল এন্ট্রি পয়েন্ট
+├── seed.js                # অ্যাডমিন + অধ্যায় সিড
+├── package.json
+├── .env.example
+├── config/
+│   └── db.js              # MongoDB কানেকশন
+├── models/
+│   ├── User.js            # ব্যবহারকারী + ড্যাশবোর্ড ডেটা
+│   ├── Chapter.js         # অধ্যায় + কনটেন্ট
+│   ├── Quiz.js            # MCQ প্রশ্ন
+│   └── Pdf.js             # PDF metadata
+├── middleware/
+│   └── auth.js            # JWT protect + adminOnly
+├── routes/
+│   ├── auth.js
+│   ├── chapters.js
+│   ├── quizzes.js
+│   └── pdfs.js            # Multer disk upload
+└── uploads/               # আপলোড করা PDF এখানে জমা হয়
+```
+
+---
+
+তৈরি করেছেন: **AMIR HAMJA** — B.Tech in CSE, Aliah University
